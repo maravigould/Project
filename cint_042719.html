@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriBot - Assistente Agrícola Inteligente</title>
+    <!-- Google Material Icons -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
+    <style>
+        /* ========== ESTILOS GLOBAIS ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-color: #f8fafd;
+            --ai-bubble: #ffffff;
+            --user-bubble: #e3e3e3;
+            --accent: #1a73e8;
+            --text-color: #202124;
+            --sidebar-bg: #f0f4f9;
+            --loader-green: #ccff00;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            display: flex;
+            background-color: var(--bg-color);
+        }
+
+        /* ========== LOADER ========== */
+        #loader {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+            background: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.4)), 
+                        #2d5a27 url('https://via.placeholder.com/1920x1080/2d5a27/000000?text=AgriBot') center/cover no-repeat;
+            transition: opacity 1s ease-out;
+        }
+
+        .orbita {
+            position: relative;
+            width: 220px;
+            height: 220px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            --velocidade: 2s;
+        }
+
+        .orbita::before {
+            content: '';
+            position: absolute;
+            width: 150%;
+            height: 150%;
+            background: conic-gradient(transparent, transparent, transparent, var(--loader-green));
+            animation: girar var(--velocidade) linear infinite;
+        }
+
+        .orbita::after {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 50%;
+            z-index: 1;
+        }
+
+        .bola {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            background: #fff;
+            border-radius: 50%;
+            z-index: 2;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        .bola img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        @keyframes girar {
+            to { transform: rotate(360deg); }
+        }
+
+        .fade-out {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* ========== SIDEBAR ========== */
+        .sidebar {
+            width: 68px;
+            background-color: var(--sidebar-bg);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-right: 1px solid #e0e0e0;
+            height: 100vh;
+            flex-shrink: 0;
+        }
+
+        .top-icons, .bottom-icons {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .sidebar .material-symbols-outlined {
+            cursor: pointer;
+            color: #444746;
+            font-size: 24px;
+            padding: 12px;
+            border-radius: 12px;
+            transition: background 0.2s;
+        }
+
+        .sidebar .material-symbols-outlined:hover {
+            background-color: #ddd;
+        }
+
+        /* ========== CONTEÚDO PRINCIPAL ========== */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.7s cubic-bezier(0.2, 0, 0, 1);
+            position: relative;
+            height: 100vh;
+        }
+
+        /* Cabeçalho no canto superior direito */
+        .chat-header {
+            padding: 15px 25px;
+            text-align: right;
+            color: var(--text-color);
+            font-size: 1.2rem;
+            font-weight: bold;
+            opacity: 0.8;
+        }
+
+        /* Estado Inicial: Tudo no Meio */
+        .main-content.initial-state {
+            justify-content: center;
+            align-items: center;
+        }
+
+        .main-content.initial-state .chat-window {
+            display: none;
+        }
+
+        /* Estado de Chat: Barra desce */
+        .main-content.chatting {
+            justify-content: flex-end;
+        }
+
+        .chat-window {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            width: 100%;
+            max-width: 850px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Mensagens */
+        .message {
+            margin: 5px 0;
+            padding: 12px 18px;
+            border-radius: 20px;
+            width: fit-content;
+            max-width: 80%;
+            word-wrap: break-word;
+            line-height: 1.5;
+        }
+
+        .user-message {
+            background-color: var(--user-bubble);
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        .ai-message {
+            background-color: var(--ai-bubble);
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        /* ========== BARRA DE INPUT ========== */
+        .input-area {
+            width: 100%;
+            padding: 20px;
+            transition: all 0.6s ease;
+            display: flex;
+            justify-content: center;
+        }
+
+        .initial-state .input-area {
+            max-width: 650px;
+        }
+
+        .chatting .input-area {
+            max-width: 950px;
+        }
+
+        .input-wrapper {
+            width: 100%;
+            display: flex;
+            align-items: flex-end;
+            background: #ffffff;
+            border: 1px solid #dfe1e5;
+            border-radius: 28px;
+            padding: 10px 18px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        }
+
+        #user-input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            outline: none;
+            font-size: 16px;
+            padding: 8px;
+            resize: none;
+            max-height: 150px;
+            font-family: inherit;
+        }
+
+        #send-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #1a73e8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px;
+            border-radius: 50%;
+            transition: background 0.2s;
+        }
+
+        #send-btn:hover {
+            background-color: #f0f4f9;
+        }
+
+        /* Esconde o botão quando não há texto */
+        #send-btn.hidden {
+            display: none;
+        }
+
+        /* Ajuste para o ícone de menu e novo chat */
+        .add-chat {
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LOADER -->
+    <div id="loader">
+        <div class="orbita" id="orbita">
+            <div class="bola" id="bola">
+                <!-- Substitua pela URL do seu logo ou use um placeholder -->
+                <img src="https://via.placeholder.com/200x200/2ecc71/ffffff?text=AgriBot" alt="AgriBot Logo">
+            </div>
+        </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="agrobotSidebar">
+        <div class="top-icons">
+            <span class="material-symbols-outlined" id="menuIcon">menu</span>
+            <span class="material-symbols-outlined add-chat" id="newChatBtn">edit_square</span>
+        </div>
+        <div class="bottom-icons">
+            <span class="material-symbols-outlined" id="settingsBtn">settings</span>
+        </div>
+    </aside>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="main-content initial-state" id="mainContent">
+        <header class="chat-header">
+            <h1>🌱 AgriBot</h1>
+        </header>
+
+        <!-- JANELA DE CHAT -->
+        <div id="chat-window" class="chat-window"></div>
+
+        <!-- ÁREA DE INPUT -->
+        <div class="input-area">
+            <div class="input-wrapper">
+                <textarea id="user-input" placeholder="Digite sua pergunta sobre agricultura..." rows="1"></textarea>
+                <button id="send-btn" class="hidden" onclick="sendMessage()">
+                    <svg viewBox="0 0 24 24" width="24" height="24">
+                        <path fill="currentColor" d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        (function() {
+            // ========== ELEMENTOS DA INTERFACE ==========
+            const loader = document.getElementById('loader');
+            const orbita = document.getElementById('orbita');
+            const bola = document.getElementById('bola');
+            const mainContent = document.getElementById('mainContent');
+            const chatWindow = document.getElementById('chat-window');
+            const userInput = document.getElementById('user-input');
+            const sendBtn = document.getElementById('send-btn');
+            const menuIcon = document.getElementById('menuIcon');
+            const newChatBtn = document.getElementById('newChatBtn');
+            const settingsBtn = document.getElementById('settingsBtn');
+
+            // ========== ANIMAÇÃO DO LOADER ==========
+            window.addEventListener('load', () => {
+                setTimeout(() => {
+                    loader.classList.add('fade-out');
+                    setTimeout(() => loader.remove(), 1000);
+                }, 500);
+            });
+
+            // ========== EFEITOS VISUAIS DA BOLA (CLIQUE E MOUSE) ==========
+            bola.addEventListener('click', () => {
+                const randomColor = '#' + Math.floor(Math.random()*16777215).toString(16).padStart(6, '0');
+                orbita.style.background = `conic-gradient(transparent, transparent, transparent, ${randomColor})`;
+                bola.style.boxShadow = `0 0 30px ${randomColor}`;
+            });
+
+            orbita.addEventListener('mouseenter', () => {
+                orbita.style.setProperty('--velocidade', '0.5s');
+            });
+
+            orbita.addEventListener('mouseleave', () => {
+                orbita.style.setProperty('--velocidade', '2s');
+            });
+
+            // ========== AJUSTE AUTOMÁTICO DA ALTURA DO TEXTAREA ==========
+            userInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+                // Mostrar botão de enviar se houver texto
+                if (this.value.trim() !== '') {
+                    sendBtn.classList.remove('hidden');
+                } else {
+                    sendBtn.classList.add('hidden');
+                }
+            });
+
+            // ========== ENVIAR COM TECLA ENTER ==========
+            userInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault(); // Evita quebra de linha
+                    sendMessage();
+                }
+            });
+
+            // ========== FUNÇÃO PARA ADICIONAR MENSAGEM AO CHAT ==========
+            function appendMessage(text, sender) {
+                const messageDiv = document.createElement('div');
+                messageDiv.classList.add('message', sender === 'user' ? 'user-message' : 'ai-message');
+                messageDiv.textContent = text;
+                chatWindow.appendChild(messageDiv);
+                chatWindow.scrollTop = chatWindow.scrollHeight;
+            }
+
+            // ========== BASE DE CONHECIMENTO AGRÍCOLA ==========
+            const knowledgeBase = [
+                  {
+                    keywords: ['temperatura'],
+                    response: (input) => {
+                        return "A temperatura ideal para a maioria das culturas fica entre 18°C e 30°C. Culturas de clima frio (como trigo) preferem 15-25°C, enquanto culturas tropicais (como mandioca) toleram até 35°C. Monitore a temperatura local com um termômetro de solo.";
+                    }
+                },
+                {
+                    keywords: ['umidade'],
+                    response: (input) => {
+                        return "A umidade do solo ideal varia conforme a cultura, mas geralmente entre 60% e 80% da capacidade de campo. Para verificar, faça o teste do punhado: aperte o solo na mão; se formar uma bola que se desmancha facilmente, a umidade está boa. Evite encharcamento para não prejudicar as raízes.";
+                    }
+                },
+                {
+                    keywords: ['ph'],
+                    response: (input) => {
+                        return "O pH do solo ideal para a maioria das culturas é entre 5.5 e 7.0 (levemente ácido a neutro). Valores abaixo de 5.5 indicam acidez excessiva (recomenda-se calagem com calcário). Acima de 7.5 é alcalino (pode necessitar gesso ou matéria orgânica). Faça uma análise de solo periódica.";
+                    }
+                },
+                {
+                    keywords: ['nitrogênio'],
+                    response: (input) => {
+                        return "O nitrogênio (N) é essencial para o crescimento vegetativo. Deficiência causa amarelamento das folhas mais velhas. Fontes comuns: ureia (45% N), sulfato de amônio (20% N) e esterco. Aplique de forma parcelada para evitar perdas por lixiviação.";
+                    }
+                },
+                {
+                    keywords: ['fósforo'],
+                    response: (input) => {
+                        return "O fósforo (P) é fundamental para o desenvolvimento radicular e floração. Deficiência causa crescimento lento e folhas arroxeadas. Fontes: superfosfato simples (18% P2O5), superfosfato triplo (41% P2O5) e farinha de ossos. É pouco móvel no solo, por isso deve ser incorporado.";
+                    }
+                },
+                {
+                    keywords: ['potássio'],
+                    response: (input) => {
+                        return "O potássio (K) é essencial para o desenvolvimento radicular e a resistência das plantas. Deficiência causa amarelamento das bordas foliares. Fontes: cloreto de potássio (60% K2O), sulfato de potássio (48% K2O) e cinzas. Aplique de forma uniforme para evitar desequilíbrios nutricionais.";
+                    }
+                },
+                {
+                    keywords: ['cálcio'],
+                    response: (input) => {
+                        return "O cálcio (Ca) fortalece as paredes celulares e evita problemas como podridão apical em tomates. Fontes: calcário dolomítico (fornece também magnésio) e gesso agrícola (corrige subsolo). A deficiência causa deformação de folhas novas.";
+                    }
+                },
+                {
+                    keywords: ['magnésio'],
+                    response: (input) => {
+                        return "O magnésio (Mg) é componente central da clorofila. Deficiência causa amarelamento entre as nervuras das folhas mais velhas. Fontes: calcário dolomítico, sulfato de magnésio e cinzas. Aplique via solo ou foliar em casos severos.";
+                    }
+                },
+                {
+                    keywords: ['matéria orgânica'],
+                    response: (input) => {
+                        return "A matéria orgânica melhora a estrutura, retenção de água e atividade biológica do solo. Teores ideais: acima de 2% em solos tropicais. Incorpore composto orgânico, esterco curtido ou adubo verde. Evite queima de resíduos.";
+                    }
+                 },
+                {
+                    keywords: ['arenoso'],
+                    response: (input) => {
+                        return "Solo arenoso drena rapidamente, mas é pobre em nutrientes. Requer adubação frequente e incorporação de matéria orgânica para melhorar sua fertilidade.";
+                    }
+                },
+                {
+                    keywords: ['drenagem'],
+                    response: (input) => {
+                        return "Drenagem adequada evita asfixia radicular. Solos com drenagem pobre apresentam acúmulo de água após chuvas. Melhore com drenos superficiais ou subsolagem. Culturas como arroz toleram encharcamento, mas a maioria exige boa drenagem.";
+                    }
+                },
+                {
+                    keywords: ['compactação'],
+                    response: (input) => {
+                        return "Compactação do solo restringe o crescimento de raízes e infiltração de água. Causada por tráfego excessivo ou preparo intensivo. Solução: subsolagem, plantio de espécies com raízes profundas (nabo forrageiro) e aumento de matéria orgânica.";
+                    }
+                },
+                {
+                    keywords: ['milho'],
+                    response: (input) => {
+                        return "Milho (Zea mays): ciclo 120-180 dias, espaçamento 0,8 x 0,2 m, profundidade 3-5 cm. Exige temperaturas 20-30°C, pH 5,5-7,0. Nutrientes principais: N, P, K, Zn. É exigente em nitrogênio. Faça adubação de plantio e cobertura.";
+                    }
+                    },
+                {
+                    keywords: ['soja'],
+                    response: (input) => {
+                        return "Soja (Glycine max): ciclo 100-150 dias, espaçamento 0,5 x 0,1 m, profundidade 3-5 cm. Temperatura ideal 20-30°C, pH 6,0-7,0. Fixa nitrogênio via simbiose com bactérias, mas exige fósforo e potássio. Faça inoculação das sementes.";
+                    }
+                },
+                {
+                    keywords: ['trigo'],
+                    response: (input) => {
+                        return "Trigo (Triticum aestivum): ciclo 120-150 dias, espaçamento 0,2 x 0,05 m, profundidade 2-4 cm. Prefere temperaturas amenas 15-25°C, pH 6,0-7,5. Exige bom suprimento de nitrogênio. Evite excesso de chuva na colheita.";
+                    }
+                },
+                {
+                    keywords: ['arroz'],
+                    response: (input) => {
+                        return "Arroz (Oryza sativa): ciclo 90-150 dias, espaçamento 0,3 x 0,2 m, profundidade 2-3 cm. Adapta-se a temperaturas 20-35°C, pH 5,0-6,5. Pode ser cultivado em terras altas ou irrigado. Exige bom nível de nitrogênio e zinco.";
+                    }
+                },
+                {
+                    keywords: ['café'],
+                    response: (input) => {
+                        return "Café (Coffea arabica): ciclo 180-240 dias até a colheita, espaçamento 2,5 x 0,8 m, profundidade 3-5 cm. Temperatura ideal 18-25°C, pH 5,5-6,5. Exige boa sombra inicial e nutrientes como N, P, K, B, Zn. Faça análise foliar.";
+                    }
+                },
+                {
+                    keywords: ['algodão'],
+                    response: (input) => {
+                        return "Algodão (Gossypium hirsutum): ciclo 150-180 dias, espaçamento 0,8 x 0,2 m, profundidade 2-3 cm. Temperatura ideal 21-30°C, pH 5,5-7,0. Exige boa fertilidade, principalmente N, P, K, B, Zn. Controle de pragas é essencial.";
+                    }
+                 },
+                {
+                    keywords: ['tomate'],
+                    response: (input) => {
+                        return "Tomate (Solanum lycopersicum): ciclo 90-120 dias, espaçamento 1,0 x 0,5 m, profundidade 1-2 cm. Temperatura ideal 18-28°C, pH 5,5-7,0. Exige Ca para evitar podridão apical. Faça tutoramento e adubação equilibrada.";
+                    }
+                },
+                {
+                    keywords: ['mandioca'],
+                    response: (input) => {
+                        return "Mandioca (Manihot esculenta): ciclo 240-360 dias, espaçamento 1,0 x 0,8 m, profundidade 5-10 cm. Adapta-se a solos ácidos (pH 5,0-6,5) e textura arenosa. Baixa exigência em fertilidade, mas responde a K. Tolerante à seca.";
+                    }
+                },
+                {
+                    keywords: ['pragas'],
+                    response: (input) => {
+                        return "O manejo integrado de pragas combina controle biológico (joaninhas, vespas), cultural (rotação) e químico (quando necessário). Identifique corretamente a praga antes de agir. Exemplos: lagarta-do-cartucho no milho, pulgão no trigo, ácaro no tomate. Consulte um agrônomo.";
+                    }
+                },
+                {
+                    keywords: ['doenças'],
+                    response: (input) => {
+                        return "Doenças fúngicas como ferrugem e oídio são comuns em condições de alta umidade. Previna com rotação de culturas, variedades resistentes e fungicidas. Doenças bacterianas exigem eliminação de plantas infectadas. Vírus são transmitidos por insetos vetores. Faça vistorias regulares.";
+                    }
+                },
+                {
+                    keywords: ['adubo'],
+                    response: (input) => {
+                        return "A adubação deve ser baseada na análise de solo e necessidade da cultura. Use a fórmula NPK adequada (ex: 4-14-8 para plantio, 20-0-20 para cobertura). Adubos orgânicos (esterco, composto) melhoram a fertilidade do solo a longo prazo. Evite excessos para não poluir lençóis freáticos.";
+                    }
+                },
+                 {
+                    keywords: [ 'clima'],
+                    response: (input) => {
+                        return "A temperatura ideal para a maioria das culturas fica entre 18°C e 30°C. Culturas de clima frio (como trigo) preferem 15-25°C, enquanto culturas tropicais (como mandioca) toleram até 35°C. Monitore a temperatura local com um termômetro de solo.";
+                    }
+                },
+                {
+                keywords: [ 'água'],
+                    response: (input) => {
+                        return "A umidade do solo ideal varia conforme a cultura, mas geralmente entre 60% e 80% da capacidade de campo. Para verificar, faça o teste do punhado: aperte o solo na mão; se formar uma bola que se desmancha facilmente, a umidade está boa. Evite encharcamento para não prejudicar as raízes.";
+                    }
+                },
+                {
+                    keywords: ['acidez'],
+                    response: (input) => {
+                        return "O pH do solo ideal para a maioria das culturas é entre 5.5 e 7.0 (levemente ácido a neutro). Valores abaixo de 5.5 indicam acidez excessiva (recomenda-se calagem com calcário). Acima de 7.5 é alcalino (pode necessitar gesso ou matéria orgânica). Faça uma análise de solo periódica.";
+                    }
+                },
+                {
+                    keywords: [ 'adubo nitrogenado'],
+                    response: (input) => {
+                        return  "O nitrogênio (N) é essencial para o crescimento vegetativo. Deficiência causa amarelamento das folhas mais velhas. Fontes comuns: ureia (45% N), sulfato de amônio (20% N) e esterco. Aplique de forma parcelada para evitar perdas por lixiviação.";
+                    }
+                },
+               
+                {
+                    keywords: [ 'adubo potássico'],
+                    response: (input) => {
+                        return "O potássio (K) é essencial para o desenvolvimento radicular e a resistência das plantas. Deficiência causa queima das bordas foliares e redução da produtividade. Fontes comuns: cloreto de potássio (60% K2O), sulfato de potássio (48% K2O) e sais de potássio orgânicos. Aplique de forma uniforme para evitar desequilíbrios nutricionais.";
+                    }
+                },
+                {
+                    keywords: [ 'calcário'],
+                    response: (input) => {
+                        return "O calcário é utilizado para corrigir a acidez do solo, elevando o pH e fornecendo cálcio (Ca) e, dependendo do tipo, magnésio (Mg). A aplicação deve ser feita com base na análise de solo, geralmente em doses de 1 a 3 toneladas por hectare. O calcário dolomítico é recomendado para solos com deficiência de magnésio.";
+                    }
+                    },
+
+                {
+                    keywords: [ 'clorofila'],
+                    response: (input) => {
+                        return "O magnésio (Mg) é componente central da clorofila, essencial para a fotossíntese. Deficiência causa amarelamento entre as nervuras das folhas mais velhas. Fontes: calcário dolomítico, sulfato de magnésio e cinzas. Aplique via solo ou foliar em casos severos.";
+                    }
+                            },
+                {
+                    keywords: ['humus '],
+                    response: (input) => {
+                        return "A matéria orgânica, ou húmus, é crucial para a saúde do solo, melhorando a estrutura, retenção de água e atividade biológica. Teores ideais: acima de 2% em solos tropicais. Incorpore composto orgânico, esterco curtido ou adubo verde. Evite queima de resíduos para preservar os nutrientes.";
+                    }
+                },
+                {
+                    keywords: ['argiloso'],
+                    response: (input) => {
+                        return "Solo argiloso tem alta capacidade de retenção de água e nutrientes, mas pode apresentar problemas de drenagem e compactação. Requer manejo cuidadoso para evitar encharcamento. Melhore a estrutura com matéria orgânica e evite tráfego pesado para prevenir compactação.";
+                    }
+                },
+                {
+                    keywords: [ 'encharcado'],
+                    response: (input) => {
+                        return "Drenagem adequada é essencial para evitar encharcamento, que pode causar asfixia radicular e doenças. Solos com drenagem pobre apresentam acúmulo de água após chuvas. Melhore com drenos superficiais, subsolagem ou cultivo de plantas tolerantes a solos úmidos, como arroz.";
+                    }
+                },
+                {
+                    keywords: ['solo duro'
+                    ],
+                    response: (input) => {
+                        return "Solo duro ou compactado restringe o crescimento de raízes e infiltração de água. Causada por tráfego excessivo ou preparo intensivo. Solução: subsolagem, plantio de espécies com raízes profundas (nabo forrageiro) e aumento de matéria orgânica para melhorar a estrutura do solo.";
+                    }
+                },
+                {
+                    keywords: ['plantar milho'],
+                    response: (input) => {
+                        return "Milho (Zea mays): ciclo 120-180 dias, espaçamento 0,8 x 0,2 m, profundidade 3-5 cm. Exige temperaturas 20-30°C, pH 5,5-7,0. Nutrientes principais: N, P, K, Zn. É exigente em nitrogênio. Faça adubação de plantio e cobertura.";
+                    }
+                },
+                {
+                    keywords: [ 'plantar soja'],
+                    response: (input) => {
+                        return "Soja (Glycine max): ciclo 100-150 dias, espaçamento 0,5 x 0,1 m, profundidade 3-5 cm. Temperatura ideal 20-30°C, pH 6,0-7,0. Fixa nitrogênio via simbiose com bactérias, mas exige fósforo e potássio. Faça inoculação das sementes.";
+                    }
+                },
+                {
+                    keywords: [ 'plantar trigo'],
+                    response: (input) => {
+                        return "Trigo (Triticum aestivum): ciclo 120-150 dias, espaçamento 0,2 x 0,05 m, profundidade 2-4 cm. Prefere temperaturas amenas 15-25°C, pH 6,0-7,5. Exige bom suprimento de nitrogênio. Evite excesso de chuva na colheita.";
+                    }
+                },
+                {
+                    keywords: [ 'plantar arroz'],
+                    response: (input) => {
+                        return "Arroz (Oryza sativa): ciclo 90-150 dias, espaçamento 0,3 x 0,2 m, profundidade 2-3 cm. Adapta-se a temperaturas 20-35°C, pH 5,0-6,5. Pode ser cultivado em terras altas ou irrigado. Exige bom nível de nitrogênio e zinco.";
+                    }
+                    },
+                {
+                    keywords: [ 'cafeicultura'],
+                    response: (input) => {
+                        return "Café (Coffea arabica): ciclo 180-240 dias até a colheita, espaçamento 2,5 x 0,8 m, profundidade 3-5 cm. Temperatura ideal 18-25°C, pH 5,5-6,5. Exige boa sombra inicial e nutrientes como N, P, K, B, Zn. Faça análise foliar para ajustar a adubação.";
+                    }
+                },
+                {
+                    keywords: [ 'plantar algodão'],
+                    response: (input) => {
+                        return "Algodão (Gossypium hirsutum): ciclo 150-180 dias, espaçamento 0,8 x 0,2 m, profundidade 2-3 cm. Temperatura ideal 21-30°C, pH 5,5-7,0. Exige boa fertilidade, principalmente N, P, K, B, Zn. Controle de pragas é essencial para evitar perdas.";
+                    }
+                },
+                {
+                    keywords: [ 'plantar tomate'],
+                    response: (input) => {
+                        return "Tomate (Solanum lycopersicum): ciclo 90-120 dias, espaçamento 1,0 x 0,5 m, profundidade 1-2 cm. Temperatura ideal 18-28°C, pH 5,5-7,0. Exige Ca para evitar podridão apical. Faça tutoramento e adubação equilibrada para garantir boa produção.";
+                    }
+                },
+                {
+                    keywords: ['aipim'],
+                    response: (input) => {
+                        return "Mandioca (Manihot esculenta): ciclo 240-360 dias, espaçamento 1,0 x 0,8 m, profundidade 5-10 cm. Adapta-se a solos ácidos (pH 5,0-6,5) e textura arenosa. Baixa exigência em fertilidade, mas responde a K. Tolerante à seca.";
+                    }
+                },
+                {
+                    keywords: [ 'insetos'],
+                    response: (input) => {
+                        return "O manejo integrado de pragas combina controle biológico (joaninhas, vespas), cultural (rotação) e químico (quando necessário). Identifique corretamente a praga antes de agir. Exemplos: lagarta-do-cartucho no milho, pulgão no trigo, ácaro no tomate. Consulte um agrônomo para estratégias específicas.";
+                    }
+                },
+                {
+                    keywords: [ 'fungo'],
+                    response: (input) => {
+                        return "Doenças fúngicas como ferrugem e oídio são comuns em condições de alta umidade. Previna com rotação de culturas, variedades resistentes e fungicidas. Doenças bacterianas exigem eliminação de plantas infectadas. Vírus são transmitidos por insetos vetores. Faça vistorias regulares para detecção precoce.";
+                    }
+                },
+                {
+                    keywords: [ 'fertilizante'],
+                    response: (input) => {
+                        return "A adubação deve ser baseada na análise de solo e necessidade da cultura. Use a fórmula NPK adequada (ex: 4-14-8 para plantio, 20-0-20 para cobertura). Adubos orgânicos (esterco, composto) melhoram a fertilidade do solo a longo prazo. Evite excessos para não poluir lençóis freáticos.";
+                    }
+                },
+                 {
+                    keywords: [ 'calor'],
+                    response: (input) => {
+                        return "A temperatura ideal para a maioria das culturas fica entre 18°C e 30°C. Culturas de clima frio (como trigo) preferem 15-25°C, enquanto culturas tropicais (como mandioca) toleram até 35°C. Monitore a temperatura local com um termômetro de solo para garantir condições adequadas.";
+                    }
+                },
+                {
+                    keywords: [ 'seca'],
+                    response: (input) => {
+                        return "A umidade do solo ideal varia conforme a cultura, mas geralmente entre 60% e 80% da capacidade de campo. Para verificar, faça o teste do punhado: aperte o solo na mão; se formar uma bola que se desmancha facilmente, a umidade está boa. Evite encharcamento para não prejudicar as raízes, mas também monitore para evitar seca excessiva.";
+                    }
+                },
+                {
+                    keywords: [ 'alcalino'],
+                    response: (input) => {
+                        return "O pH do solo ideal para a maioria das culturas é entre 5.5 e 7.0 (levemente ácido a neutro). Valores abaixo de 5.5 indicam acidez excessiva (recomenda-se calagem com calcário). Acima de 7.5 é alcalino (pode necessitar gesso ou matéria orgânica para correção). Faça uma análise de solo periódica para monitorar o pH.";
+                    }
+                },
+                {
+                    keywords: [ 'adubo nitrogenado'],
+                    response: (input) => {
+                        return "O nitrogênio (N) é essencial para o crescimento vegetativo. Deficiência causa amarelamento das folhas mais velhas. Fontes comuns: ureia (45% N), sulfato de amônio (20% N) e esterco. Aplique de forma parcelada para evitar perdas por lixiviação e garantir disponibilidade durante todo o ciclo da cultura.";
+                    }
+                },
+                {
+                    keywords: ['adubo fosfatado'],
+                    response: (input) => {
+                        return "O fósforo (P) é fundamental para o desenvolvimento radicular e floração. Deficiência causa crescimento lento e folhas arroxeadas. Fontes: superfosfato simples (18% P2O5), superfosfato triplo (41% P2O5) e farinha de ossos. É pouco móvel no solo, por isso deve ser incorporado para melhor aproveitamento.";
+                    }
+                },
+                {
+                    keywords: [ 'adubo potássico'],
+                    response: (input) => {
+                        return "O potássio (K) é essencial para o desenvolvimento radicular e a resistência das plantas. Deficiência causa queima das bordas foliares e redução da produtividade. Fontes comuns: cloreto de"
+                    }
+                },
+                {
+                    keywords: [  'gesso'],
+                    response: (input) => {
+                        return "O gesso agrícola é utilizado para corrigir a acidez do subsolo e fornecer cálcio (Ca) sem alterar o pH. É recomendado para solos com acidez latente ou compactados. A aplicação deve ser feita com base na análise de solo, geralmente em doses de 1 a 2 toneladas por hectare.";
+                    }
+                },
+                {
+                    keywords: [ 'clorofila'],
+                    response: (input) => {
+                        return "O magnésio (Mg) é componente central da clorofila, essencial para a fotossíntese. Deficiência causa amarelamento entre as nervuras das folhas mais velhas. Fontes: calcário dolomítico, sulfato de magnésio e cinzas. Aplique via solo ou foliar em casos severos para corrigir a deficiência.";
+                    }
+                },
+                {
+                    keywords: [ 'composto'],
+                    response: (input) => {
+                        return "A matéria orgânica, ou húmus, é crucial para a saúde do solo, melhorando a estrutura, retenção de água e atividade biológica. Teores ideais: acima de 2% em solos tropicais. Incorpore composto orgânico, esterco curtido ou adubo verde. Evite queima de resíduos para preservar os nutrientes e a vida do solo.";
+                    }
+                },
+                {
+                    keywords: [ 'franco'],
+                    response: (input) => {
+                        return "Solo franco tem textura equilibrada, com boa retenção de água e nutrientes, além de boa drenagem. É ideal para a maioria das culturas. Mantenha a fertilidade com adubação adequada e incorporação de matéria orgânica para garantir alta produtividade.";
+                    }
+                },
+                {
+                    keywords: [ 'alagado'],
+                    response: (input) => {
+                        return "Drenagem adequada é essencial para evitar alagamento, que pode causar asfixia radicular e doenças. Solos com drenagem pobre apresentam acúmulo de água após chuvas. Melhore com drenos"
+                    }
+                },
+                {
+                    keywords: ['camada compactada'],
+                    response: (input) => {
+                        return "Solo duro ou compactado restringe o crescimento de raízes e infiltração de água. Causada por tráfego excessivo ou preparo intensivo. Solução: subsolagem, plantio de espécies com raízes profundas (nabo forrageiro) e aumento de matéria orgânica para melhorar a estrutura do solo.";
+                    }
+                },
+                {
+                    keywords: [ 'cultura do milho'],
+                    response: (input) => {
+                        return "Milho (Zea mays): ciclo 120-180 dias, espaçamento 0,8 x 0,2 m, profundidade 3-5 cm. Exige temperaturas 20-30°C, pH 5,5-7,0. Nutrientes principais: N, P, K, Zn. É exigente em nitrogênio. Faça adubação de plantio e cobertura para garantir boa produtividade.";
+                    }
+                },
+               
+               
+              
+                {
+                    keywords: ['plantar café'],
+                    response: (input) => {
+                        return "Café (Coffea arabica): ciclo 180-240 dias até a colheita, espaçamento 2,5 x 0,8 m, profundidade 3-5 cm. Temperatura ideal 18-25°C, pH 5,5-6,5. Exige boa sombra inicial e nutrientes como N, P, K, B, Zn. Faça análise foliar para ajustar a adubação e garantir qualidade do grão.";
+                    }
+                },
+               
+               
+                {
+                    keywords: [ 'macaxeira'],
+                    response: (input) => {
+                        return "Mandioca (Manihot esculenta): ciclo 240-360 dias, espaçamento 1,0 x 0,8 m, profundidade 5-10 cm. Adapta-se a solos ácidos (pH 5,0-6,5) e textura arenosa. Baixa exigência em fertilidade, mas responde a K. Tolerante à seca, sendo uma opção para regiões com irregularidade de chuvas.";
+                    }
+                },
+                {
+                    keywords: ['lagarta'],
+                    response: (input) => {
+                        return "O manejo integrado de pragas combina controle biológico (joaninhas, vespas), cultural (rotação) e químico (quando necessário). Identifique corretamente a praga antes de agir. Exemplos: lagarta-do-cartucho no milho, pulgão no trigo, ácaro no tomate. Consulte um agrônomo para estratégias específicas de controle.";
+                    }
+                },
+                {
+                    keywords: [ 'bactéria'],
+                    response: (input) => {
+                        return "Doenças fúngicas como ferrugem e oídio são comuns em condições de alta umidade. Previna com rotação de culturas, variedades resistentes e fungicidas. Doenças bacterianas exigem eliminação de plantas infectadas. Vírus são transmitidos por insetos vetores. Faça vistorias regulares para detecção precoce e controle eficaz.";
+                    }
+                },
+                {
+                    keywords: ['adubação'],
+                    response: (input) => {
+                        return "A adubação deve ser baseada na análise de solo e necessidade da cultura. Use a fórmula NPK adequada (ex: 4-14-8 para plantio, 20-0-20 para cobertura). Adubos orgânicos (esterco, composto) melhoram a fertilidade do solo a longo prazo. Evite excessos para não poluir lençóis freáticos e garantir sustentabilidade.";
+                    }
+                }, {
+                    keywords: [ 'frio'],
+                    response: (input) => {
+                        return "A temperatura ideal para a maioria das culturas fica entre 18°C e 30°C. Culturas de clima frio (como trigo) preferem 15-25°C, enquanto culturas tropicais (como mandioca) toleram até 35°C. Monitore a temperatura local com um termômetro de solo para garantir condições adequadas para o desenvolvimento das plantas.";
+                    }
+                },
+                {
+                    keywords: ['chuva'],
+                    response: (input) => {
+                        return "A umidade do solo ideal varia conforme a cultura, mas geralmente entre 60% e 80% da capacidade de campo. Para verificar, faça o teste do punhado: aperte o solo na mão; se formar uma bola que se desmancha facilmente, a umidade está boa. Evite encharcamento para não prejudicar as raízes, mas também monitore para evitar seca excessiva.";
+                    }
+                },
+                {
+                    keywords: [ 'calagem'],
+                    response: (input) => {
+                        return "O pH do solo ideal para a maioria das culturas é entre 5.5 e 7.0 (levemente ácido a neutro). Valores abaixo de 5.5 indicam acidez excessiva (recomenda-se calagem com calcário). Acima de 7.5 é alcalino (pode necessitar gesso ou matéria orgânica para correção). Faça uma análise de solo periódica para monitorar o pH e ajustar a calagem conforme necessário.";
+                    }
+                },
+                {
+                    keywords: [ 'ureia'],
+                    response: (input) => {
+                        return "O nitrogênio (N) é essencial para o crescimento vegetativo. Deficiência causa amarelamento das folhas mais velhas. Fontes comuns: ureia (45% N), sulfato de amônio (20% N) e esterco. Aplique de forma parcelada para evitar perdas por lixiviação e garantir disponibilidade durante todo o ciclo da cultura.";
+                    }
+                },
+                {
+                    keywords: ['superfosfato'],
+                    response: (input) => {
+                        return "O fósforo (P) é fundamental para o desenvolvimento radicular e floração. Deficiência causa crescimento lento e folhas arroxeadas. Fontes: superfosfato simples (18% P2O5), superfosfato triplo (41% P2O5) e farinha de ossos. É pouco móvel no solo, por isso deve ser incorporado para melhor aproveitamento pelas plantas.";
+                    }
+                },
+                {
+                    keywords: ['cloreto de potássio'],
+                    response: (input) => {
+                        return "O potássio (K) é essencial para o desenvolvimento radicular e a resistência das plantas. Deficiência causa queima das bordas foliares e redução da produtividade. Fontes comuns: cloreto de"
+                    }
+                },
+               
+               
+                {
+                    keywords: [ 'esterco'],
+                    response: (input) => {
+                        return "O esterco é uma fonte valiosa de matéria orgânica e nutrientes para o solo. Pode ser de origem bovina, suína, aviária, entre outros. Deve ser bem curtido para evitar a presença de patógenos e sementes de plantas daninhas. Aplique em doses de 10 a 20 toneladas por hectare, incorporando ao solo para melhorar a fertilidade e estrutura.";
+                    }
+                },
+               
+                
+               
+                {
+                    keywords: [ 'ácaro'],
+                    response: (input) => {
+                        return "O manejo integrado de pragas combina controle biológico (joaninhas, vespas), cultural (rotação) e químico (quando necessário). Identifique corretamente a praga antes de agir. Exemplos: lagarta-do-cartucho no milho, pulgão no trigo, ácaro no tomate. Consulte um agrônomo para estratégias específicas de controle e evitar resistência.";
+                    }
+                },
+                {
+                    keywords: ['ferrugem'],
+                    response: (input) => {
+                        return "Doenças fúngicas como ferrugem e oídio são comuns em condições de alta umidade. Previna com rotação de culturas, variedades resistentes e fungicidas. Doenças bacterianas exigem eliminação de plantas infectadas. Vírus são transmitidos por insetos vetores. Faça vistorias regulares para detecção precoce e controle eficaz.";
+                    }
+                },
+               
+                 {
+                    keywords: ['graus'],
+                    response: (input) => {
+                        return "A temperatura ideal para a maioria das culturas fica entre 18°C e 30°C. Culturas de clima frio (como trigo) preferem 15-25°C, enquanto culturas tropicais (como mandioca) toleram até 35°C. Monitore a temperatura local com um termômetro de solo para garantir condições adequadas para o desenvolvimento das plantas.";
+                    }
+                },
+                {
+                    keywords: ['irrigar'],
+                    response: (input) => {
+                        return "A umidade do solo ideal varia conforme a cultura, mas geralmente entre 60% e 80% da capacidade de campo. Para verificar, faça o teste do punhado: aperte o solo na mão; se formar uma bola que se desmancha facilmente, a umidade está boa. Evite encharcamento para não prejudicar as raízes, mas também monitore para evitar seca excessiva. Irrigue conforme a necessidade da cultura e condições climáticas.";
+                    }
+                },
+                {
+                    keywords: [ 'calcário'],
+                    response: (input) => {
+                        return "O calcário é utilizado para corrigir a acidez do solo, elevando o pH e fornecendo cálcio (Ca) e, dependendo do tipo, magnésio (Mg). A aplicação deve ser feita com base na análise de solo, geralmente em doses de 1 a 3 toneladas por hectare. O calcário dolomítico é recomendado para solos com deficiência de magnésio.";
+                    }
+                },
+               
+               
+              
+              
+              
+              
+               
+              
+              
+               
+               
+               
+                
+                {
+                    keywords: [ 'ácaro'],
+                    response: (input) => {
+                        return "O manejo integrado de pragas combina controle biológico (joaninhas, vespas), cultural (rotação) e químico (quando necessário). Identifique corretamente a praga antes de agir. Exemplos: lagarta-do-cartucho no milho, pulgão no trigo, ácaro no tomate. Consulte um agrônomo.";
+                    }
+                },
+                {
+                    keywords: ['míldio'],
+                    response: (input) => {
+                        return "Doenças fúngicas como ferrugem e oídio são comuns em condições de alta umidade. Previna com rotação de culturas, variedades resistentes e fungicidas. Doenças bacterianas exigem eliminação de plantas infectadas. Vírus são transmitidos por insetos vetores. Faça vistorias regulares.";
+                    }
+                },
+              
+                   
+                   
+                 
+                //parte 2   
+                {
+                    
+                    keywords: ['O que é textura do solo?'],
+                    response: (input) => {
+                        return "A textura do solo refere-se ao tamanho das partículas que compõem o solo. Ela influencia a capacidade de retenção de água e nutrientes, além da permeabilidade. As principais categorias são: argila, areia e casca.";
+                    }
+                },
+                {
+                    keywords: ['Como identificar solo arenoso?'],
+                    response: (input) => {
+                        return "Para identificar solo arenoso, pegue um punhado de solo úmido e esfregue entre os dedos. Se sentir uma textura áspera e os grãos se soltarem facilmente, é provável que seja um solo arenoso. Ele drena rapidamente, mas tem baixa retenção de nutrientes.";
+                    }
+                },
+                {
+                    keywords: ['Como identificar solo argiloso?'],
+                    response: (input) => {
+                        return "Para identificar solo argiloso, pegue um punhado de solo úmido e pressione com os dedos. Se formar uma massa elástica que se mantém intacta, é provável que seja um solo argiloso. Ele retém água e nutrientes, mas pode ser difícil de trabalhar quando seca.";
+                    }
+                },
+                {
+                    keywords: ['Qual solo é ideal?'],
+                    response: (input) => {
+                        return "O solo ideal para a maioria das culturas é o solo franco, que é um equilíbrio entre areia, silte e argila. Ele tem boa drenagem, retenção de água e nutrientes, além de ser fácil de trabalhar. Para melhorar solos arenosos ou argilosos, incorpore matéria orgânica.";
+                    }
+                },
+                {
+                    keywords: ['Por que a textura do solo importa?'],
+                    response: (input) => {
+                        return "A textura do solo influencia sua capacidade de retenção de água e nutrientes, além da permeabilidade. Solos arenosos drenam rapidamente, mas têm baixa retenção de nutrientes. Solos argilosos retêm água e nutrientes, mas podem ser difíceis de trabalhar quando secos. O solo franco oferece o melhor equilíbrio para a maioria das culturas.";
+                    }
+                },
+                {
+                    keywords: ['Qual é a umidade ideal do solo?'],
+                    response: (input) => {
+                        return "A umidade ideal do solo varia conforme a cultura, mas geralmente está entre 60% e 80% da capacidade de retenção. Solos muito úmidos podem causar apodrecimento das raízes, enquanto solos muito secos limitam o crescimento das plantas.";
+                    }
+                },
+                {
+                    keywords: ['Como testar umidade do solo?'],
+                    response: (input) => {
+                        return "Existem vários métodos para testar a umidade do solo, como o uso de um higrômetro ou o teste do palito(um palito de madeira inserido no solo). Se o palito sair úmido, o solo está com boa umidade. Se estiver seco, é necessário regar.";
+                    }
+                },
+                {
+                    keywords: ['O que acontece com solo seco?'],
+                    response: (input) => {
+                        return "Solo seco pode levar ao estresse hídrico das plantas, reduzindo a absorção de nutrientes e causando murcha. Em casos extremos, pode resultar na morte da planta. É importante monitorar a umidade do solo e regar adequadamente para manter as plantas saudáveis.";
+                    }
+                },
+                {
+                    keywords: ['Como regar corretamente?'],
+                    response: (input) => {
+                        return "Para regar corretamente, é importante considerar a cultura, o tipo de solo e as condições climáticas. Regue profundamente para incentivar o desenvolvimento de raízes profundas, mas evite encharcar o solo. O melhor horário para regar é no início da manhã ou no final da tarde para minimizar a evaporação.";
+                    }
+                },
+                {
+                    keywords: ['O que é pH do solo?'],
+                    response: (input) => {
+                        return "O pH do solo é uma medida da acidez ou alcalinidade do solo. Um pH baixo (ácido) pode limitar a disponibilidade de alguns nutrientes, enquanto um pH alto (alcalino) pode causar toxicidade de certos elementos. O ideal para a maioria das culturas é um pH entre 5,5 e 7,0.";
+                    }
+                },
+                {
+                    keywords: ['Como corrigir pH do solo?'],
+                    response: (input) => {
+                        return "Para corrigir o pH do solo, use calcário para aumentar o pH (tornar o solo menos ácido) ou gesso para diminuir o pH (tornar o solo menos alcalino). A quantidade necessária deve ser determinada por uma análise de solo. Incorpore o corretivo ao solo com antecedência para melhores resultados.";
+                    }
+                },
+                {
+                    keywords: ['O que é adubação?'],
+                    response: (input) => {
+                        return "Adubação é o processo de aplicação de nutrientes ao solo para promover o crescimento saudável das plantas. Pode ser feita com fertilizantes químicos ou orgânicos, dependendo das necessidades da cultura e das características do solo.";
+                    }
+                },
+                {
+                    keywords: ['Quais são os principais nutrientes para as plantas?'],
+                    response: (input) => {
+                        return "Os principais nutrientes para as plantas são o nitrogênio (N), o fósforo (P) e o potássio (K). Estes elementos são essenciais para o crescimento e desenvolvimento saudável das plantas.";
+                    }
+                },
+                {
+                    keywords: [' Como escolher o adubo certo?'],
+                    response: (input) => {
+                        return "Para escolher o adubo certo, analise a composição do solo e as necessidades nutricionais da cultura. Use fertilizantes balanceados e aplique conforme recomendação de análise de solo. Evite o uso excessivo de nutrientes que possam causar problemas de toxicidade ou imobilização.";
+                    }
+                },
+                {
+                    keywords: ['O que é drenagem do solo?'],
+                    response: (input) => {
+                        return "Drenagem do solo é o processo de remoção excessiva de água do solo. Uma boa drenagem evita o acúmulo de água que pode causar asfixia radicular e problemas de desenvolvimento das plantas.";
+                    }
+                },
+                {
+                    keywords: ['Como melhorar drenagem?'],
+                    response: (input) => {
+                        return "Para melhorar a drenagem do solo, canaletas de drenagem, sistemas de drenagem subsuperficial ou a criação de elevações podem ser utilizados. Além disso, a incorporação de matéria orgânica e a manutenção de uma estrutura do solo adequada também contribuem para uma melhor drenagem.";
+                    }
+                },
+                {
+                    keywords: ['Solo encharcado é bom?'],
+                    response: (input) => {
+                        return "Não, solo encharcado não é bom para as plantas. O acúmulo de água pode causar asfixia radicular e problemas de desenvolvimento.";
+                    }
+                },
+                {
+                    keywords: ['Quais culturas toleram encharcamento?'],
+                    response: (input) => {
+                        return "Culturas que toleram encharcamento incluem o arroz, o milho e a soja. Estas plantas conseguem se desenvolver em condições de alta umidade, mas ainda assim, uma boa drenagem é recomendada para evitar problemas de saúde.";
+                    }
+                },
+                {
+                    keywords: ['O que é compactação do solo?'],
+                    response: (input) => {
+                        return "Compactação do solo é o processo de compressão das partículas do solo, reduzindo o espaço entre elas. Isso pode limitar o crescimento das raízes e a infiltração da água, prejudicando o desenvolvimento das plantas.";
+                    }
+                },
+                {
+                    keywords: ['Como identificar drenagem ruim?'],
+                    response: (input) => {
+                        return "Drenagem ruim pode ser identificada por acúmulo de água na superfície, presença de áreas encharcadas, ou plantas com sintomas de asfixia radicular. Sistemas de drenagem inadequados ou solos com baixa permeabilidade também indicam problemas de drenagem.";
+                    }
+                },
+                {
+                    keywords: ['O que é compactação do solo?'],
+                    response: (input) => {
+                        return "Compactação do solo é o processo de compressão das partículas do solo, reduzindo o espaço entre elas. Isso pode limitar o crescimento das raízes e a infiltração da água, prejudicando o desenvolvimento das plantas.";
+                    }
+                },
+                {
+                    keywords: ['O que causa compactação?'],
+                    response: (input) => {
+                        return "A compactação do solo é causada principalmente pelo peso das máquinas agrícolas, animais e a passagem repetida de equipamentos. Isso ocorre especialmente em solos úmidos, onde a pressão sobre as partículas é maior, resultando em menor porosidade e pior aeração.";
+                    }
+                },
+                {
+                    keywords: ['Como evitar compactação?'],
+                    response: (input) => {
+                        return "A adubação deve ser baseada na análise de solo e necessidade da cultura. Use a fórmula NPK adequada (ex: 4-14-8 para plantio, 20-0-20 para cobertura). Adubos orgânicos (esterco, composto) melhoram a fertilidade do solo a longo prazo. Evite excessos para não poluir lençóis freáticos.";
+                    }
+                },
+                {
+                    keywords: ['Solo duro é bom?'],
+                    response: (input) => {
+                        return "Não, solo duro não é bom para as plantas. Ele dificulta o crescimento das raízes e a absorção de água e nutrientes, prejudicando o desenvolvimento saudável das plantas.";
+                    }
+                },
+                {
+                    keywords: ['O que é matéria orgânica?'],
+                    response: (input) => {
+                        return "Matéria orgânica é composta por resíduos de plantas e animais em decomposição. Ela melhora a estrutura do solo, aumenta a retenção de água e nutrientes, e promove a atividade biológica, beneficiando o crescimento das plantas.";
+                    }
+                },
+                {
+                    
+                    keywords: ['Qual o teor ideal?'],
+                    response: (input) => {
+                        return "O teor ideal de matéria orgânica no solo varia conforme a região e o tipo de solo, mas geralmente é recomendado que seja acima de 2% para solos tropicais. Solos com baixo teor de matéria orgânica podem se beneficiar da adição de composto orgânico, esterco ou adubo verde para melhorar a fertilidade e a estrutura do solo.";
+                    }
+                },
+                {
+                     
+                    keywords: ['O que evitar?'],
+                    response: (input) => {
+                        return "Evite práticas que reduzam a matéria orgânica, como a queima de resíduos agrícolas, o cultivo intensivo sem rotação de culturas e o uso excessivo de fertilizantes químicos. Essas práticas podem levar à degradação do solo e à perda de sua capacidade produtiva ao longo do tempo.";
+                    }
+                },
+                {
+                    keywords: ['O que é pH do solo?'],
+                    response: (input) => {
+                        return "O pH do solo é uma medida da acidez ou alcalinidade do solo. Um pH baixo (abaixo de 5.5) indica acidez excessiva, enquanto um pH alto (acima de 7.5) indica alcalinidade. O pH ideal para a maioria das culturas é entre 5.5 e 7.0.";
+                    }
+                },
+                {
+                    keywords: ['Qual pH ideal?'],
+                    response: (input) => {
+                        return "O pH ideal do solo para a maioria das culturas é entre 5.5 e 7.0, que é considerado levemente ácido a neutro. Solos com pH fora dessa faixa podem limitar a disponibilidade de nutrientes essenciais para as plantas, afetando seu crescimento e produtividade.";
+                    }
+                },
+                {
+                    keywords: ['Quando usar calcário?'],
+                    response: (input) => {
+                        return "O calcário é usado para corrigir a acidez do solo. Se o pH do solo estiver abaixo de 5.5, é recomendado aplicar calcário para elevar o pH e melhorar a disponibilidade de nutrientes.";
+                    }
+                },
+                {
+                    keywords: ['Como medir pH?'],
+                    response: (input) => {
+                        return "Para medir o pH do solo, você pode usar um kit de teste de pH disponível em lojas de jardinagem ou um medidor eletrônico de pH. Coleta uma amostra de solo, misture com água destilada e siga as instruções do kit para obter a leitura do pH.";
+                    }
+                },
+                {
+                    keywords: ['Como preparar o solo para plantio?'],
+                    response: (input) => {
+                        return "Para preparar o solo para plantio, comece removendo ervas daninhas e detritos. Em seguida, faça a aração ou gradagem para soltar o solo e melhorar a aeração. Incorpore matéria orgânica e corretivos de pH conforme necessário, com base na análise de solo. Por fim, nivele o solo para garantir um plantio uniforme.";
+                    }
+                },
+                {
+                    keywords: ['Como escolher sementes?'],
+                    response: (input) => {
+                        return "Escolha sementes de alta qualidade, certificadas e adaptadas à sua região e tipo de solo. Verifique a data de validade e a procedência das sementes para garantir uma boa germinação e desenvolvimento das plantas.";
+                    }
+                },
+                {
+                    keywords: ['Qual profundidade de plantio?'],
+                    response: (input) => {
+                        return "A profundidade de plantio varia conforme o tipo de cultura. Geralmente, a profundidade recomendada é de 2 a 4 vezes o tamanho da semente. Para sementes pequenas, plante mais superficialmente; para sementes maiores, plante mais fundo.";
+                    }
+                },
+                {
+                    keywords: ['Qual espaçamento de plantio?'],
+                    response: (input) => {
+                        return "O espaçamento de plantio depende da cultura e do sistema de cultivo. Em geral, culturas como milho e soja requerem espaçamento maior (0,5 a 1 metro entre plantas), enquanto culturas como alface e tomate podem ser plantadas mais próximas (20 a 50 cm entre plantas). Consulte recomendações específicas para cada cultura.";
+                    }
+                },
+                {
+                    keywords: ['Quando irrigar após semear?'],
+                    response: (input) => {
+                        return "Irrigue imediatamente após semear para garantir que as sementes tenham umidade suficiente para germinar. Mantenha o solo úmido, mas não encharcado, durante o processo de germinação, que geralmente leva de 7 a 14 dias, dependendo da cultura e das condições ambientais.";
+                    }
+                },
+                {
+                    keywords: ['Quais métodos de irrigação?'],
+                    response: (input) => {
+                        return "Existem vários métodos de irrigação, incluindo irrigação por aspersão, gotejamento, sulcos e pivô central. A escolha do método depende do tipo de cultura, tamanho da área, disponibilidade de água e recursos financeiros. O gotejamento é eficiente para economizar água, enquanto a aspersão é mais adequada para grandes áreas.";
+                    }
+                },
+                {
+                    keywords: ['Qual método economiza água?'],
+                    response: (input) => {
+                        return "O método de irrigação por gotejamento é o mais eficiente para economizar água, pois entrega a água diretamente na zona radicular das plantas, minimizando perdas por evaporação e escoamento. Ele é especialmente recomendado para culturas de alto valor e em regiões com escassez de água.";
+                    }
+                },
+                {
+                    keywords: ['Quando evitar irrigar?'],
+                    response: (input) => {
+                        return "Evite irrigar durante as horas mais quentes do dia para minimizar a evaporação da água. Além disso, não irrigue se o solo já estiver encharcado ou se houver previsão de chuva, para evitar problemas de asfixia radicular e doenças fúngicas.";
+                    }
+                },
+                {
+                    keywords: ['Irrigação excessiva é ruim?'],
+                    response: (input) => {
+                        return "Sim, a irrigação excessiva pode ser prejudicial para as plantas, pois pode causar asfixia radicular, promover o desenvolvimento de doenças fúngicas e levar à lixiviação de nutrientes essenciais do solo. É importante monitorar a umidade do solo e ajustar a irrigação conforme necessário para manter as plantas saudáveis.";
+                    }
+                },
+                {
+                    keywords: ['Quando colher grãos?'],
+                    response: (input) => {
+                        return "A colheita de grãos deve ser realizada quando os grãos atingirem a maturidade fisiológica, que é quando eles estão completamente formados e endurecidos. Para culturas como milho e soja, isso geralmente ocorre quando as folhas começam a amarelar e secar. É importante colher no momento certo para garantir a qualidade e o rendimento dos grãos.";
+                    }
+                },
+                {
+                    keywords: ['Como armazenar grãos?'],
+                    response: (input) => {
+                        return "Para armazenar grãos, certifique-se de que estejam completamente secos (umidade abaixo de 14%) para evitar o desenvolvimento de fungos e pragas. Armazene em local fresco, seco e bem ventilado, utilizando sacos de juta ou silos apropriados. Inspecione regularmente para detectar sinais de infestação ou deterioração.";
+                    }
+                },
+                {
+                    keywords: ['Quando colher frutas?'],
+                    response: (input) => {
+                        return "A colheita de frutas deve ser realizada quando elas atingirem a maturidade ideal, que pode ser determinada por características como cor, aroma, firmeza e sabor. Cada tipo de fruta tem indicadores específicos de maturação, por isso é importante conhecer as particularidades de cada cultura para colher no momento certo e garantir a melhor qualidade.";
+                    }
+                },
+                {
+                    keywords: ['Por que não atrasar colheita?'],
+                    response: (input) => {
+                        return 
+                    }
+                },
+                {
+                    keywords: ['Por que não atrasar colheita?'],
+                    response: (input) => {
+                        return "Atrasar a colheita pode resultar em perdas significativas, pois os grãos ou frutas podem se deteriorar, cair no chão ou serem atacados por pragas e doenças. Além disso, a qualidade do produto pode ser comprometida, afetando o valor de mercado e a satisfação do consumidor.";
+                    }
+                },
+                {
+                    keywords: ['Como testar maturação?'],
+                    response: (input) => {
+                        return "Para testar a maturação de grãos, você pode realizar o teste de corte, onde um grão é cortado ao meio para verificar se o endosperma está duro e seco. Para frutas, observe a cor, aroma e firmeza. Em alguns casos, testes laboratoriais podem ser necessários para determinar a umidade e a qualidade dos grãos.";
+                    }
+                },
+                {
+                    keywords: ['Colheita manual ou mecânica?'],
+                    response: (input) => {
+                        return "A escolha entre colheita manual ou mecânica depende do tipo de cultura, tamanho da área, disponibilidade de mão de obra e recursos financeiros. A colheita mecânica é mais rápida e eficiente para grandes áreas, enquanto a colheita manual pode ser necessária para culturas delicadas ou em terrenos acidentados.";
+                    }
+                },
+                {
+                    keywords: ['Textura influencia fertilização?'],
+                    response: (input) => {
+                        return "Sim, a textura do solo influencia a fertilização, pois solos arenosos têm baixa capacidade de retenção de nutrientes e podem exigir aplicações mais frequentes de fertilizantes, enquanto solos argilosos retêm mais nutrientes e podem necessitar de menos aplicações. Solos franco equilibram essas características, proporcionando uma melhor resposta à fertilização.";
+                    }
+                },
+                {
+                    keywords: ['Como saber se o solo está compactado?'],
+                    response: (input) => {
+                        return "A adubação deve ser baseada na análise de solo e necessidade da cultura. Use a fórmula NPK adequada (ex: 4-14-8 para plantio, 20-0-20 para cobertura). Adubos orgânicos (esterco, composto) melhoram a fertilidade do solo a longo prazo. Evite excessos para não poluir lençóis freáticos.";
+                    }
+                },
+                {
+
+                
+                    keywords: ['Como aumentar matéria orgânica?'],
+                    response: (input) => {
+                        return "Para aumentar a matéria orgânica no solo, incorpore resíduos de plantas, adubo verde, composto orgânico ou esterco curtido. Práticas como rotação de culturas e plantio direto também ajudam a preservar a matéria orgânica existente. Evite a queima de resíduos, pois isso reduz a quantidade de matéria orgânica disponível.";
+                    }
+                },
+                {  
+                    
+                    keywords: ['Por que matéria orgânica importa?'],
+                    response: (input) => {
+                        return "A matéria orgânica é fundamental para a saúde do solo, pois melhora a estrutura, aumenta a capacidade de retenção de água e nutrientes, e promove a atividade biológica. Solos ricos em matéria orgânica tendem a ser mais férteis e produtivos, proporcionando um ambiente ideal para o crescimento das plantas.";
+                    }
+                }
+                
+                
+            ];
+
+            // ========== FUNÇÃO PARA GERAR RESPOSTA ==========
+            function getBotResponse(userText) {
+                const lowerText = userText.toLowerCase();
+                
+                // Busca por correspondência de palavras-chave
+                for (let item of knowledgeBase) {
+                    for (let keyword of item.keywords) {
+                        if (lowerText.includes(keyword)) {
+                            return item.response(userText);
+                        }
+                    }
+                }
+                
+                // Resposta padrão
+                return "Desculpe, não entendi sua pergunta. Posso ajudar com temas como: temperatura, umidade, pH, nutrientes (N, P, K, Ca, Mg), matéria orgânica, textura, drenagem, compactação, culturas (milho, soja, trigo, etc.), pragas, doenças, adubação, calagem, plantio, colheita, irrigação e clima. Por favor, reformule sua pergunta.";
+            }
+
+            // ========== FUNÇÃO PRINCIPAL DE ENVIO ==========
+            window.sendMessage = function() {
+                const text = userInput.value.trim();
+                if (text === '') return;
+
+                // Muda para o estado de chat (se ainda estiver no estado inicial)
+                if (mainContent.classList.contains('initial-state')) {
+                    mainContent.classList.remove('initial-state');
+                    mainContent.classList.add('chatting');
+                }
+
+                // Exibe a mensagem do usuário
+                appendMessage(text, 'user');
+                
+                // Limpa o input e esconde o botão
+                userInput.value = '';
+                userInput.style.height = 'auto';
+                sendBtn.classList.add('hidden');
+
+                // Gera e exibe a resposta do bot (simula processamento)
+                setTimeout(() => {
+                    const resposta = getBotResponse(text);
+                    appendMessage(resposta, 'ai');
+                }, 300); // Pequeno atraso para parecer mais natural
+            };
+
+            // ========== BOTÕES DA SIDEBAR ==========
+            menuIcon.addEventListener('click', () => {
+                alert('Menu de navegação (em desenvolvimento)');
+            });
+
+            newChatBtn.addEventListener('click', () => {
+                // Limpa o chat e volta ao estado inicial
+                chatWindow.innerHTML = '';
+                mainContent.classList.add('initial-state');
+                mainContent.classList.remove('chatting');
+                userInput.value = '';
+                userInput.style.height = 'auto';
+                sendBtn.classList.add('hidden');
+            });
+
+            settingsBtn.addEventListener('click', () => {
+                alert('Configurações: tema, idioma, notificações (em desenvolvimento)');
+            });
+
+        })();
+    </script>
+</body>
+</html>
